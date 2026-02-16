@@ -957,3 +957,21 @@
   updated: '2024-03-18 15:14:13'
   created: '2018-03-18 15:14:13'
   bucket_configuration_mode: 1
+# Regression test views for issue #2188 - views with filter data in correct JSON format
+- id: 200
+  title: Filtered List
+  project_id: 1
+  view_kind: 0
+  filter: '{"filter":"done = false"}'
+  position: 500
+  updated: '2024-03-18 15:14:13'
+  created: '2018-03-18 15:14:13'
+- id: 201
+  title: Filtered Kanban
+  project_id: 1
+  view_kind: 3
+  bucket_configuration_mode: 2
+  bucket_configuration: '[{"title":"Todo","filter":{"filter":"done = false"}},{"title":"Done","filter":{"filter":"done = true"}}]'
+  position: 501
+  updated: '2024-03-18 15:14:13'
+  created: '2018-03-18 15:14:13'

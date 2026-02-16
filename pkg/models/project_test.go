@@ -533,3 +533,69 @@ func TestProject_ReadOne(t *testing.T) {
 		assert.NotNil(t, l.Subscription)
 	})
 }
+
+// TestProjectViewFilterDeserialization is a regression test for issue #2188.
+// It verifies that project views with JSON-format filter data can be loaded
+// without deserialization errors, which was the root cause of tasks appearing
+// invisible after upgrading from v0.24.6 to v1.0.0.
+func TestProjectViewFilterDeserialization(t *testing.T) {
+	t.Run("views with filter load correctly", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		defer s.Close()
+
+		// getViewsForProject must succeed even when views have filter data
+		views, err := getViewsForProject(s, 1)
+		require.NoError(t, err)
+		require.NotEmpty(t, views)
+
+		// Find the view with a filter (id=200 from fixtures)
+		var filteredView *ProjectView
+		for _, v := range views {
+			if v.ID == 200 {
+				filteredView = v
+				break
+			}
+		}
+		require.NotNil(t, filteredView, "view with id 200 should be loaded")
+		require.NotNil(t, filteredView.Filter, "filter should be deserialized")
+		assert.Equal(t, "done = false", filteredView.Filter.Filter)
+	})
+
+	t.Run("views with bucket configuration filter load correctly", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		defer s.Close()
+
+		views, err := getViewsForProject(s, 1)
+		require.NoError(t, err)
+
+		// Find the kanban view with bucket configuration (id=201 from fixtures)
+		var kanbanView *ProjectView
+		for _, v := range views {
+			if v.ID == 201 {
+				kanbanView = v
+				break
+			}
+		}
+		require.NotNil(t, kanbanView, "view with id 201 should be loaded")
+		require.NotEmpty(t, kanbanView.BucketConfiguration)
+		require.Len(t, kanbanView.BucketConfiguration, 2)
+		require.NotNil(t, kanbanView.BucketConfiguration[0].Filter)
+		assert.Equal(t, "done = false", kanbanView.BucketConfiguration[0].Filter.Filter)
+		require.NotNil(t, kanbanView.BucketConfiguration[1].Filter)
+		assert.Equal(t, "done = true", kanbanView.BucketConfiguration[1].Filter.Filter)
+	})
+
+	t.Run("addProjectDetails succeeds with filter views", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		defer s.Close()
+
+		testuser := &user.User{ID: 1}
+		projects := []*Project{{ID: 1}}
+		err := addProjectDetails(s, projects, testuser)
+		require.NoError(t, err, "addProjectDetails should not fail when views have filter data")
+		require.NotEmpty(t, projects[0].Views)
+	})
+}
